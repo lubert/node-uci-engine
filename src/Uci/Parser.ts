@@ -357,25 +357,61 @@ export class Parser {
    * @return {IEngineOption|null}
    */
   public static parseOption(output: string): IEngineOption | null {
-    const matches = output.match(
-      /option\sname\s(.+)\stype\s(\S+)(?:\sdefault\s(\S+)?)?(?:\smin\s(\S+))?(?:\smax\s(\S+))?/,
-    );
-    const vars = [...output.matchAll(/(?:\svar\s(\S+))/g)].map(
-      (match) => match[1],
-    );
+    // `option name <id> type <t> [default <x>] [min <x>] [max <x>] [var <x>]*`:
+    // the name and values may contain spaces, so a field runs to the next
+    // keyword that can start a field for this type, or to the end of the line.
+    const head = output.match(/^\s*option\s+name\s+(.+?)\s+type\s+(\S+)(.*)$/);
+    if (head === null) {
+      return null;
+    }
+    const [, name, type, rest] = head;
 
-    if (matches !== null) {
-      return {
-        name: matches[1],
-        type: matches[2],
-        // UCI sends `<empty>` as the empty-string sentinel; `null` means no default given
-        default: matches[3] === "<empty>" ? "" : matches[3] || null,
-        vars: vars.length ? vars : null,
-        min: matches[4] || null,
-        max: matches[5] || null,
-      };
+    const fields: { key: string; value: string }[] = [];
+    if (type === "string") {
+      // A string has only a default, so everything after it is the value,
+      // even words like min, max or var.
+      const m = rest.match(/^\s+default(?:\s(.*))?$/);
+      if (m !== null) fields.push({ key: "default", value: m[1] ?? "" });
+    } else {
+      const keywords =
+        type === "spin"
+          ? ["default", "min", "max"]
+          : type === "combo"
+            ? ["default", "var"]
+            : type === "check"
+              ? ["default"]
+              : type === "button"
+                ? []
+                : ["default", "min", "max", "var"];
+      if (keywords.length) {
+        const re = new RegExp(`\\s(${keywords.join("|")})(?=\\s|$)`, "g");
+        const marks = [...rest.matchAll(re)];
+        marks.forEach((mark, i) => {
+          const from = mark.index! + mark[0].length;
+          const to = i + 1 < marks.length ? marks[i + 1].index! : rest.length;
+          fields.push({
+            key: mark[1],
+            value: rest.slice(from, to).replace(/^\s/, ""),
+          });
+        });
+      }
     }
 
-    return null;
+    // Trailing spaces are line noise, never part of a value.
+    const values = (key: string) =>
+      fields.filter((f) => f.key === key).map((f) => f.value.trimEnd());
+    const first = (key: string) => values(key).find((v) => v !== "") ?? null;
+    const def = first("default");
+    const vars = values("var").filter((v) => v !== "");
+
+    return {
+      name,
+      type,
+      // UCI sends `<empty>` as the empty-string sentinel; `null` means no default given
+      default: def === "<empty>" ? "" : def,
+      vars: vars.length ? vars : null,
+      min: first("min"),
+      max: first("max"),
+    };
   }
 }

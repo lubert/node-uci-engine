@@ -1,6 +1,7 @@
 import "mocha";
 import { expect } from "chai";
 import { Parser } from "../src";
+import { IEngineOption } from "../src/Engine/IEngineOption";
 
 describe("Parser", (): void => {
     describe("parseBestMove", () => {
@@ -186,6 +187,93 @@ describe("Parser", (): void => {
                 max: null,
                 min: null,
             });
+        });
+
+        // Lines below are verbatim from real `uci` dumps (trailing spaces kept).
+        const opt = (o: Partial<IEngineOption>): IEngineOption => ({
+            name: "", type: "", default: null, vars: null, max: null, min: null, ...o,
+        });
+
+        it("keeps spaces in a string default (Triumviratus 8.0)", (): void => {
+            const result = Parser.parseOption('option name UCI_EngineAbout type string default Triumviratus - 8.0 by Francesco Torsello');
+            expect(result).to.deep.eq(opt({ name: "UCI_EngineAbout", type: "string", default: "Triumviratus - 8.0 by Francesco Torsello" }));
+        });
+
+        it("keeps a path default with spaces whole", (): void => {
+            const result = Parser.parseOption('option name SyzygyPath type string default C:\\Program Files\\Syzygy Tables');
+            expect(result).to.deep.eq(opt({ name: "SyzygyPath", type: "string", default: "C:\\Program Files\\Syzygy Tables" }));
+        });
+
+        it("does not split a string default on min, max, var or type", (): void => {
+            const result = Parser.parseOption('option name Notes type string default use min hash or max var type x default y');
+            expect(result).to.deep.eq(opt({ name: "Notes", type: "string", default: "use min hash or max var type x default y" }));
+        });
+
+        it("parses option names with spaces (Dragon 3.3)", (): void => {
+            expect(Parser.parseOption('option name UCI Elo type spin default 3500 min 1 max 3500'))
+                .to.deep.eq(opt({ name: "UCI Elo", type: "spin", default: "3500", min: "1", max: "3500" }));
+            expect(Parser.parseOption('option name UCI LimitStrength type check default false'))
+                .to.deep.eq(opt({ name: "UCI LimitStrength", type: "check", default: "false" }));
+            expect(Parser.parseOption('option name Book File type string default komodo.bin'))
+                .to.deep.eq(opt({ name: "Book File", type: "string", default: "komodo.bin" }));
+        });
+
+        it("keeps spaces in combo var values (Dragon 3.3 Armageddon)", (): void => {
+            const result = Parser.parseOption('option name Armageddon type combo default Off var Off var White Must Win var Black Must Win');
+            expect(result).to.deep.eq(opt({ name: "Armageddon", type: "combo", default: "Off", vars: ["Off", "White Must Win", "Black Must Win"] }));
+        });
+
+        it("keeps spaces in a combo default", (): void => {
+            const result = Parser.parseOption('option name Armageddon type combo default White Must Win var Off var White Must Win');
+            expect(result).to.deep.eq(opt({ name: "Armageddon", type: "combo", default: "White Must Win", vars: ["Off", "White Must Win"] }));
+        });
+
+        it("does not split combo values on min or max", (): void => {
+            const result = Parser.parseOption('option name Mode type combo default min time var min time var max depth');
+            expect(result).to.deep.eq(opt({ name: "Mode", type: "combo", default: "min time", vars: ["min time", "max depth"] }));
+        });
+
+        it("treats `default ` with a trailing space as no default (lc0, Stockfish 16)", (): void => {
+            expect(Parser.parseOption('option name LogFile type string default '))
+                .to.deep.eq(opt({ name: "LogFile", type: "string" }));
+            expect(Parser.parseOption('option name Debug Log File type string default '))
+                .to.deep.eq(opt({ name: "Debug Log File", type: "string" }));
+        });
+
+        it("treats a bare `default` as no default (Reckless 0.9.0)", (): void => {
+            expect(Parser.parseOption('option name SyzygyPath type string default'))
+                .to.deep.eq(opt({ name: "SyzygyPath", type: "string" }));
+        });
+
+        it("drops trailing spaces after a value", (): void => {
+            expect(Parser.parseOption('option name EvalFile type string default nn-consilium.nnue  '))
+                .to.deep.eq(opt({ name: "EvalFile", type: "string", default: "nn-consilium.nnue" }));
+            expect(Parser.parseOption('option name Hash type spin default 16 min 1 max 1024 '))
+                .to.deep.eq(opt({ name: "Hash", type: "spin", default: "16", min: "1", max: "1024" }));
+        });
+
+        it("parses a button (Dragon 3.3)", (): void => {
+            expect(Parser.parseOption('option name Save Hash to File type button'))
+                .to.deep.eq(opt({ name: "Save Hash to File", type: "button" }));
+        });
+
+        it("parses spin fields in any order", (): void => {
+            expect(Parser.parseOption('option name Threads type spin min 1 max 512 default 1'))
+                .to.deep.eq(opt({ name: "Threads", type: "spin", default: "1", min: "1", max: "512" }));
+        });
+
+        it("parses lc0 combo and numeric string defaults", (): void => {
+            expect(Parser.parseOption('option name HistoryFill type combo default fen_only var no var fen_only var always'))
+                .to.deep.eq(opt({ name: "HistoryFill", type: "combo", default: "fen_only", vars: ["no", "fen_only", "always"] }));
+            expect(Parser.parseOption('option name MovesLeftQuadraticFactor type string default -0.652100'))
+                .to.deep.eq(opt({ name: "MovesLeftQuadraticFactor", type: "string", default: "-0.652100" }));
+            expect(Parser.parseOption('option name WeightsFile type string default <autodiscover>'))
+                .to.deep.eq(opt({ name: "WeightsFile", type: "string", default: "<autodiscover>" }));
+        });
+
+        it("ignores lines that are not option lines", (): void => {
+            expect(Parser.parseOption('info string option name Foo type check default true')).to.eq(null);
+            expect(Parser.parseOption('id name Dragon 3.3 by Komodo Chess 64-bit ')).to.eq(null);
         });
     });
 });
