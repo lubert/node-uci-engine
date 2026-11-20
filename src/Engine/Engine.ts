@@ -13,6 +13,23 @@ import { IdEvent } from "../Event/IdEvent";
 
 type EventCallback = (event: Event) => void;
 
+const START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+
+/**
+ * The UCI `position` command: `startpos` for the standard start, as the
+ * protocol describes for a game played from it, otherwise `fen`.
+ */
+function positionCommand(position: IPosition): string {
+  let cmd =
+    position.fen === START_FEN
+      ? "position startpos"
+      : `position fen ${position.fen}`;
+  if (position.moves && position.moves.length > 0) {
+    cmd += ` moves ${position.moves.join(" ")}`;
+  }
+  return cmd;
+}
+
 interface Logger {
   debug(message?: any, ...optionalParams: any[]): void;
   info(message?: any, ...optionalParams: any[]): void;
@@ -160,7 +177,7 @@ export class Engine {
       cmd += ` ${key}`;
       if (value !== null) cmd += ` ${value}`;
     });
-    this.execute(`position fen ${position.fen}`);
+    this.execute(positionCommand(position));
     this.execute(cmd);
   }
 

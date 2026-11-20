@@ -74,4 +74,45 @@ describe("Engine", () => {
         });
     });
 
+    describe("go", () => {
+        const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+        const OTHER = "r1bqkb1r/5ppp/p2ppn2/1pn5/3NP3/1BN5/PPP2PPP/R1BQR1K1 w kq - 4 10";
+
+        function positionCommand(position: object): string {
+            const executeSpy = sinon.spy();
+
+            class FakeProcess {
+                listen = sinon.stub();
+                execute = executeSpy;
+                isRunning = true;
+            }
+
+            const { Engine } = proxyquire('../src/Engine/Engine', {
+                './Process': { Process: FakeProcess },
+                '@noCallThru': true,
+            });
+            const engine = new Engine('fake');
+
+            engine.go(position, { depth: 10 });
+            expect(executeSpy.args[1]).to.deep.eq(["go depth 10"]);
+            return executeSpy.args[0][0];
+        }
+
+        it("sends a bare fen when there are no moves", (): void => {
+            expect(positionCommand({ fen: OTHER })).to.eq(`position fen ${OTHER}`);
+            expect(positionCommand({ fen: OTHER, moves: [] })).to.eq(`position fen ${OTHER}`);
+        });
+
+        it("sends the moves after the fen", (): void => {
+            expect(positionCommand({ fen: OTHER, moves: ["e4e5", "d6e5"] }))
+                .to.eq(`position fen ${OTHER} moves e4e5 d6e5`);
+        });
+
+        it("sends startpos for the standard start position", (): void => {
+            expect(positionCommand({ fen: START })).to.eq("position startpos");
+            expect(positionCommand({ fen: START, moves: ["e2e4", "e7e5"] }))
+                .to.eq("position startpos moves e2e4 e7e5");
+        });
+    });
+
 });

@@ -29,6 +29,20 @@ engine.analyzePosition(
 );
 ```
 
+To send the moves that led to a position, give the position they start from
+and the moves in UCI notation. The engine then sees the game so far, which it
+needs for repetition draws and for strength limiting that depends on the game:
+
+```javascript
+const position = {
+    fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
+    moves: ['e2e4', 'e7e5', 'g1f3'],
+};
+// sends: position startpos moves e2e4 e7e5 g1f3
+```
+
+The standard start position is sent as `startpos`; any other as `fen <fen>`.
+
 ## Contributing
 Pull requests are welcome. For major changes, please open an issue first to discuss what you would like to change.
 
