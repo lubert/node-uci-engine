@@ -46,6 +46,21 @@ describe("Parser", (): void => {
         });
     });
 
+    describe("parseDepth", () => {
+        it("depth first", (): void => {
+            expect(Parser.parseDepth('info depth 20 seldepth 28 multipv 1 score cp 25 pv e2e4')).to.eq(20);
+        });
+
+        it("depth after multipv", (): void => {
+            // Patricia.
+            expect(Parser.parseDepth('info multipv 1 depth 24 seldepth 31 score cp 25 pv e2e4')).to.eq(24);
+        });
+
+        it("seldepth alone is no depth", (): void => {
+            expect(Parser.parseDepth('info seldepth 31 nodes 1000')).to.eq(null);
+        });
+    });
+
     describe("parseCurrmove", () => {
         it("plain move", (): void => {
             expect(Parser.parseCurrmove('info depth 12 currmove e2e4 currmovenumber 1')).to.eq('e2e4');

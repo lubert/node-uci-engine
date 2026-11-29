@@ -146,7 +146,7 @@ export class Parser {
    * @return {number|null}
    */
   public static parseDepth(output: string): number | null {
-    const matches = output.match(/^info\sdepth\s(\d+)/);
+    const matches = output.match(/(?:^|\s)depth\s(\d+)/);
 
     if (matches !== null) {
       return parseInt(matches[1]);
